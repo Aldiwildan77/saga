@@ -183,3 +183,11 @@ func TestValidateTaskWithTimeout(t *testing.T) {
 		t.Fatalf("expected valid task, got %v", err)
 	}
 }
+
+func TestValidateGroupWithRetry(t *testing.T) {
+	err := Validate(Parallel(okTask("charge")).Retry(RetryPolicy{MaxAttempts: 3}))
+
+	if !errors.Is(err, ErrorGroupPolicy) {
+		t.Fatalf("expected group policy error, got %v", err)
+	}
+}

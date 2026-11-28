@@ -39,6 +39,7 @@ type nodeDescription struct {
 	compensations int
 	nilActions    int
 	timeout       time.Duration
+	maxAttempts   int
 }
 
 func (n *Node[I, O]) describe() nodeDescription {
@@ -58,6 +59,7 @@ func (n *Node[I, O]) describe() nodeDescription {
 		compensations: len(n.compensate.actions),
 		nilActions:    nilActions,
 		timeout:       n.timeout,
+		maxAttempts:   n.retry.MaxAttempts,
 	}
 }
 
@@ -81,6 +83,7 @@ type Node[I, O any] struct {
 	compensate CompensationPlan[I]
 	children   []nodeRunner
 	timeout    time.Duration
+	retry      RetryPolicy
 }
 
 func (n *Node[I, O]) clone() *Node[I, O] {

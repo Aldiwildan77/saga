@@ -17,7 +17,7 @@ A lightweight, generic Saga workflow library for Go. Build workflows from compos
 - **Cycle detection**: Detect a node that contains itself, so invalid workflow structures are caught before execution.
 - **Workflow validation**: Check workflow structure before execution and report every problem at once.
 - **Function registry**: Register reusable task functions by name and build tasks from them.
-- **Retry policies (TBA)**: Retry a failed task with fixed, exponential, or no-delay backoff, with optional jitter and a delay cap.
+- **Retry policies**: Retry a failed task with fixed, exponential, or no-delay backoff, with optional jitter and a delay cap.
 - **Per-step timeout**: Limit how long a task may run. A timeout fails the step and triggers compensation.
 - **Parallel fail-fast (TBA)**: When a parallel branch fails, cancel the remaining branches and compensate the ones that succeeded.
 - **Execution hooks (TBA)**: Observe step start, completion, failure, retry, and compensation through optional callbacks for logging, metrics, and tracing.
@@ -224,6 +224,33 @@ Rollback runs on a context that is not cancelled, so compensations still run aft
 
 Compensation is a business operation, not a database rollback. Each compensating action should handle its own failures and should ideally be safe to retry.
 
+### Retry Policies
+
+`Retry` runs a failed task again. Once every attempt fails, the step fails with the last attempt's error.
+
+```go
+saga.Do[Order, Order]("charge-payment", chargePayment).
+    Retry(saga.RetryPolicy{
+        MaxAttempts: 4,
+        Backoff:     saga.ExponentialBackoff,
+        Delay:       100 * time.Millisecond,
+        MaxDelay:    time.Second,
+        Jitter:      true,
+    })
+```
+
+| Field | Effect |
+| --- | --- |
+| `MaxAttempts` | Total attempts, including the first. Zero or one runs the task once. |
+| `Backoff` | `FixedBackoff` waits `Delay` before every retry. `ExponentialBackoff` doubles the wait after each retry. |
+| `Delay` | Wait before the first retry. Zero retries at once. |
+| `MaxDelay` | Cap on each wait. Zero means no cap. |
+| `Jitter` | Picks each wait at random between zero and the computed delay. |
+
+Retries stop when the workflow context is cancelled. A task that succeeds on a retry counts as a successful step and is compensated like any other.
+
+Retry applies to tasks only, and a retried task should be safe to run more than once. `Validate` reports `ErrorGroupPolicy` for a group with a retry policy.
+
 ### Per-Step Timeout
 
 `Timeout` limits how long a task may run. When the limit passes, the task's context is cancelled with `context.DeadlineExceeded`, the step fails, and earlier steps are compensated.
@@ -232,6 +259,8 @@ Compensation is a business operation, not a database rollback. Each compensating
 saga.Do[Order, Order]("charge-payment", chargePayment).
     Timeout(2 * time.Second)
 ```
+
+With `Retry`, the limit applies to each attempt, so a slow attempt can time out and the next one can still succeed.
 
 The task must watch `ctx.Done()` or pass `ctx` to the calls it makes. A task that ignores its context runs to the end, and its result is kept. The context stays yield-enabled, so `Yield` and `YieldValue` still work.
 
@@ -294,7 +323,7 @@ if err := saga.Validate(flow); err != nil {
 - `ErrorNoneKind`: an unsupported node kind
 - `ErrorNoneMode`: an unsupported compensation mode
 - `ErrorCompensationNilFunc`: a compensation list that contains a nil action
-- `ErrorGroupPolicy`: a group with a timeout
+- `ErrorGroupPolicy`: a group with a timeout or a retry policy
 
 ### Function Registry
 
@@ -376,6 +405,7 @@ The repository includes runnable examples:
 | `example/cycle` | Check a workflow for cycles with `DetectCycles` |
 | `example/validate` | Report every structural problem in a workflow with `Validate` |
 | `example/registry` | Register task functions by name and reuse them |
+| `example/retry` | Retry a flaky step with exponential backoff and jitter |
 | `example/parallel-yield` | Yielding typed values from concurrent branches |
 | `example/yield` | Typed value sharing across workflow steps |
 

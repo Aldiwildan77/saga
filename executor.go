@@ -60,7 +60,7 @@ func (n *Node[I, O]) run(
 			)
 		}
 
-		output, err := n.attempt(ctx, typedInput)
+		output, err := n.executeWithRetry(ctx, typedInput)
 		if err != nil {
 			return record, ErrorNodeExecutedFunc(n.name, err)
 		}

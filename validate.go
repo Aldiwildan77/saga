@@ -30,7 +30,7 @@ func validateNode(n nodeRunner) error {
 			errs = append(errs, fmt.Errorf("%w: %s", ErrorGroupEmpty, groupName(d)))
 		}
 
-		if d.timeout > 0 {
+		if d.timeout > 0 || d.maxAttempts > 1 {
 			errs = append(errs, fmt.Errorf("%w: %s", ErrorGroupPolicy, groupName(d)))
 		}
 
