@@ -165,3 +165,59 @@ func TestRetryJitterStaysBelowDelay(t *testing.T) {
 		}
 	}
 }
+
+func TestRetryIfStopsOnPermanentError(t *testing.T) {
+	declined := errors.New("card declined")
+	calls := 0
+	var seen error
+
+	flow := Do("charge", func(context.Context, struct{}) (struct{}, error) {
+		calls++
+		return struct{}{}, declined
+	}).Retry(RetryPolicy{
+		MaxAttempts: 3,
+		RetryIf: func(err error) bool {
+			seen = err
+			return !errors.Is(err, declined)
+		},
+	})
+
+	err := Run(context.Background(), flow, struct{}{})
+
+	if calls != 1 {
+		t.Fatalf("got %d calls, want 1", calls)
+	}
+
+	if seen != declined {
+		t.Fatalf("filter got %v, want the attempt error %v", seen, declined)
+	}
+
+	if !errors.Is(err, declined) {
+		t.Fatalf("expected declined error, got %v", err)
+	}
+}
+
+func TestRetryIfRetriesMatchingErrors(t *testing.T) {
+	busy := errors.New("gateway busy")
+	calls := 0
+
+	flow := Do("charge", func(context.Context, struct{}) (struct{}, error) {
+		calls++
+		if calls < 3 {
+			return struct{}{}, busy
+		}
+
+		return struct{}{}, nil
+	}).Retry(RetryPolicy{
+		MaxAttempts: 3,
+		RetryIf:     func(err error) bool { return errors.Is(err, busy) },
+	})
+
+	if err := Run(context.Background(), flow, struct{}{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if calls != 3 {
+		t.Fatalf("got %d calls, want 3", calls)
+	}
+}

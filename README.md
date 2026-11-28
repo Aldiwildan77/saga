@@ -17,7 +17,7 @@ A lightweight, generic Saga workflow library for Go. Build workflows from compos
 - **Cycle detection**: Detect a node that contains itself, so invalid workflow structures are caught before execution.
 - **Workflow validation**: Check workflow structure before execution and report every problem at once.
 - **Function registry**: Register reusable task functions by name and build tasks from them.
-- **Retry policies**: Retry a failed task with fixed, exponential, or no-delay backoff, with optional jitter and a delay cap.
+- **Retry policies**: Retry a failed task with fixed, exponential, or no-delay backoff, with optional jitter, a delay cap, and a filter for errors that should not be retried.
 - **Per-step timeout**: Limit how long a task may run. A timeout fails the step and triggers compensation.
 - **Parallel fail-fast (TBA)**: When a parallel branch fails, cancel the remaining branches and compensate the ones that succeeded.
 - **Execution hooks (TBA)**: Observe step start, completion, failure, retry, and compensation through optional callbacks for logging, metrics, and tracing.
@@ -236,6 +236,9 @@ saga.Do[Order, Order]("charge-payment", chargePayment).
         Delay:       100 * time.Millisecond,
         MaxDelay:    time.Second,
         Jitter:      true,
+        RetryIf: func(err error) bool {
+            return !errors.Is(err, ErrCardDeclined)
+        },
     })
 ```
 
@@ -246,6 +249,7 @@ saga.Do[Order, Order]("charge-payment", chargePayment).
 | `Delay` | Wait before the first retry. Zero retries at once. |
 | `MaxDelay` | Cap on each wait. Zero means no cap. |
 | `Jitter` | Picks each wait at random between zero and the computed delay. |
+| `RetryIf` | Reports whether an attempt's error is worth retrying. It receives the task's own error. When it returns false, the step fails at once with that error. Nil retries every error. |
 
 Retries stop when the workflow context is cancelled. A task that succeeds on a retry counts as a successful step and is compensated like any other.
 
@@ -405,7 +409,7 @@ The repository includes runnable examples:
 | `example/cycle` | Check a workflow for cycles with `DetectCycles` |
 | `example/validate` | Report every structural problem in a workflow with `Validate` |
 | `example/registry` | Register task functions by name and reuse them |
-| `example/retry` | Retry a flaky step with exponential backoff and jitter |
+| `example/retry` | Retry a flaky step with exponential backoff and jitter, and skip errors that should not be retried |
 | `example/parallel-yield` | Yielding typed values from concurrent branches |
 | `example/yield` | Typed value sharing across workflow steps |
 

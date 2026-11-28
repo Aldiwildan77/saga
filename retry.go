@@ -27,6 +27,9 @@ type RetryPolicy struct {
 	MaxDelay time.Duration
 	// Jitter picks each wait at random between zero and the computed delay.
 	Jitter bool
+	// RetryIf reports whether the error of an attempt is worth retrying. Nil
+	// retries every error.
+	RetryIf func(error) bool
 }
 
 // Retry runs a failed task again under policy. Retries stop when the workflow
@@ -40,7 +43,7 @@ func (n *Node[I, O]) Retry(policy RetryPolicy) *Node[I, O] {
 func (n *Node[I, O]) executeWithRetry(ctx context.Context, input I) (O, error) {
 	for retried := 0; ; retried++ {
 		output, err := n.attempt(ctx, input)
-		if err == nil || retried+1 >= n.retry.MaxAttempts {
+		if err == nil || retried+1 >= n.retry.MaxAttempts || !n.retry.retries(err) {
 			return output, err
 		}
 
@@ -48,6 +51,10 @@ func (n *Node[I, O]) executeWithRetry(ctx context.Context, input I) (O, error) {
 			return output, errors.Join(err, waitErr)
 		}
 	}
+}
+
+func (p RetryPolicy) retries(err error) bool {
+	return p.RetryIf == nil || p.RetryIf(err)
 }
 
 func (p RetryPolicy) delay(retried int) time.Duration {
