@@ -389,3 +389,58 @@ func TestRecordHasNode(t *testing.T) {
 		t.Fatal("record with node should have a node")
 	}
 }
+
+func TestStepErrorCarriesStepName(t *testing.T) {
+	failure := errors.New("card declined")
+
+	err := Run(context.Background(), Sequence(Do("charge", func(
+		context.Context, struct{},
+	) (struct{}, error) {
+		return struct{}{}, failure
+	})), struct{}{})
+
+	var stepErr *StepError
+	if !errors.As(err, &stepErr) {
+		t.Fatalf("expected step error, got %v", err)
+	}
+
+	if stepErr.Step != "charge" {
+		t.Fatalf("got step %q, want %q", stepErr.Step, "charge")
+	}
+
+	if !errors.Is(stepErr, failure) {
+		t.Fatalf("expected step error to wrap %v, got %v", failure, stepErr.Err)
+	}
+}
+
+func TestCompensationErrorCarriesStepName(t *testing.T) {
+	releaseErr := errors.New("warehouse offline")
+
+	task := Do("reserve", func(context.Context, struct{}) (struct{}, error) {
+		return struct{}{}, nil
+	}).Compensate(SequentialCompensations(
+		func(context.Context, struct{}) (any, error) {
+			return nil, releaseErr
+		},
+	))
+
+	err := Run(context.Background(), Sequence(
+		task,
+		Do("charge", func(context.Context, struct{}) (struct{}, error) {
+			return struct{}{}, errors.New("declined")
+		}),
+	), struct{}{})
+
+	var compErr *CompensationError
+	if !errors.As(err, &compErr) {
+		t.Fatalf("expected compensation error, got %v", err)
+	}
+
+	if compErr.Step != "reserve" {
+		t.Fatalf("got step %q, want %q", compErr.Step, "reserve")
+	}
+
+	if !errors.Is(compErr, ErrorCompensation) || !errors.Is(compErr, releaseErr) {
+		t.Fatalf("expected compensation sentinel and original error, got %v", compErr)
+	}
+}

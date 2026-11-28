@@ -22,7 +22,7 @@ A lightweight, generic Saga workflow library for Go. Build workflows from compos
 - **Parallel fail-fast (TBA)**: When a parallel branch fails, cancel the remaining branches and compensate the ones that succeeded.
 - **Execution hooks (TBA)**: Observe step start, completion, failure, retry, and compensation through optional callbacks for logging, metrics, and tracing.
 - **Execution report (TBA)**: Return a structured report tree of every step and compensation, with JSON marshalling for logging and auditing.
-- **Typed errors (TBA)**: Return step and compensation failures as typed errors that carry the failing step name, while keeping `errors.Is` support.
+- **Typed errors**: Return step and compensation failures as typed errors that carry the failing step name, while keeping `errors.Is` support.
 - **Execution modes (TBA)**: Choose whether a failure rolls back executed steps or stops without rollback.
 - **Crash recovery (TBA)**: Journal progress to a local file so a workflow can resume or finish compensating after a process crash. Off by default.
 - **Idempotent resume (TBA)**: Document the rules that make resumed steps and compensations safe to run again.
@@ -315,15 +315,29 @@ if errors.Is(err, saga.ErrorSequenceType) {
 }
 ```
 
+Use `errors.As` to find which step failed:
+
+```go
+var stepErr *saga.StepError
+if errors.As(err, &stepErr) {
+    log.Printf("step %s failed: %v", stepErr.Step, stepErr.Err)
+}
+
+var compErr *saga.CompensationError
+if errors.As(err, &compErr) {
+    log.Printf("compensation for %s failed: %v", compErr.Step, compErr.Err)
+}
+```
+
 | Error | When it is returned |
 | --- | --- |
 | `ErrorRootEmpty` | `Run` is called with a nil root node. |
 | `ErrorNodeNoExecuteFunc` | A task was created with a nil execute function. |
-| `ErrorNodeExecutedFunc` | A task's function returned an error. Wraps the original error with the step name. |
+| `*StepError` | A task's function returned an error. `Step` holds the step name and `Err` the original error. |
 | `ErrorSequenceType` | A child of a `Sequence` or `Nested` group failed, or its input type did not match. |
 | `ErrorParallelType` | One or more branches of a `Parallel` group failed. Every branch error is included. |
 | `ErrorNoneKind` | A node has an unsupported kind. |
-| `ErrorCompensation` | A compensating action failed. Wraps the original error with the step name. |
+| `ErrorCompensation` / `*CompensationError` | A compensating action failed. `*CompensationError` matches `ErrorCompensation` and holds the step name and the original error. |
 | `ErrorNoneMode` | A compensation plan has an unsupported mode. |
 | `context.Canceled` / `context.DeadlineExceeded` | The context was cancelled or timed out before a step ran. |
 
@@ -339,7 +353,7 @@ The repository includes runnable examples:
 | --- | --- |
 | `example/basic` | Complete workflow happy path |
 | `example/compensation` | Failure and compensating actions |
-| `example/errors` | Every error returned by `Run`, and how to detect it with `errors.Is` |
+| `example/errors` | Every error returned by `Run`, and how to detect it with `errors.Is` and `errors.As` |
 | `example/nested` | Nested workflow composition |
 | `example/nested-yield` | Nested workflows with yield propagation |
 | `example/parallel` | Concurrent task execution |

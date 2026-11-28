@@ -103,4 +103,14 @@ func report(err error) {
 			fmt.Println("   matches:", s.name)
 		}
 	}
+
+	var stepErr *saga.StepError
+	if errors.As(err, &stepErr) {
+		fmt.Println("   failed step:", stepErr.Step)
+	}
+
+	var compErr *saga.CompensationError
+	if errors.As(err, &compErr) {
+		fmt.Println("   failed compensation:", compErr.Step)
+	}
 }

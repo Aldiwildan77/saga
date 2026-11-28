@@ -11,8 +11,22 @@ var (
 	ErrorNoneMode  = errors.New("unsupported node mode")
 
 	ErrorNodeNoExecuteFunc = func(name string) error { return fmt.Errorf("step %q has no execute function", name) }
-	ErrorNodeExecutedFunc  = func(name string, err error) error { return fmt.Errorf("step %q failed: %w", name, err) }
+	ErrorNodeExecutedFunc  = func(name string, err error) error { return &StepError{Step: name, Err: err} }
 )
+
+// StepError reports a task whose function returned an error.
+type StepError struct {
+	Step string
+	Err  error
+}
+
+func (e *StepError) Error() string {
+	return fmt.Sprintf("step %q failed: %v", e.Step, e.Err)
+}
+
+func (e *StepError) Unwrap() error {
+	return e.Err
+}
 
 var (
 	ErrorSequenceType = errors.New("sequence error")
@@ -22,8 +36,23 @@ var (
 var (
 	ErrorCompensation = errors.New("compensation error")
 
-	ErrorCompensationActionFunc = func(name string, err error) error { return fmt.Errorf("%w for %s: %w", ErrorCompensation, name, err) }
+	ErrorCompensationActionFunc = func(name string, err error) error { return &CompensationError{Step: name, Err: err} }
 )
+
+// CompensationError reports a compensating action that failed. It matches
+// ErrorCompensation with errors.Is.
+type CompensationError struct {
+	Step string
+	Err  error
+}
+
+func (e *CompensationError) Error() string {
+	return fmt.Sprintf("%v for %s: %v", ErrorCompensation, e.Step, e.Err)
+}
+
+func (e *CompensationError) Unwrap() []error {
+	return []error{ErrorCompensation, e.Err}
+}
 
 var (
 	ErrorGroupEmpty           = errors.New("group has no children")
