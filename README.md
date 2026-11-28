@@ -35,6 +35,8 @@ A lightweight, generic Saga workflow library for Go. Build workflows from compos
 go get github.com/Aldiwildan77/saga
 ```
 
+Saga requires Go 1.25 or later.
+
 ## Quick Start
 
 The following example executes an order workflow with sequential validation, a nested reservation, parallel payment and shipment operations, and a final confirmation step.
