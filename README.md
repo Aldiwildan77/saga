@@ -17,12 +17,12 @@ A lightweight, generic Saga workflow library for Go. Build workflows from compos
 - **Cycle detection**: Detect a node that contains itself, so invalid workflow structures are caught before execution.
 - **Workflow validation**: Check workflow structure before execution and report every problem at once.
 - **Function registry**: Register reusable task functions by name and build tasks from them.
-- **Retry policies (TBA)**: Retry a failed task with fixed, exponential, or no-delay backoff, with optional jitter and a delay cap.
-- **Per-step timeout (TBA)**: Limit how long a task may run. A timeout fails the step and triggers compensation.
+- **Retry policies**: Retry a failed task with fixed, exponential, or no-delay backoff, with optional jitter and a delay cap.
+- **Per-step timeout**: Limit how long a task may run. A timeout fails the step and triggers compensation.
 - **Parallel fail-fast (TBA)**: When a parallel branch fails, cancel the remaining branches and compensate the ones that succeeded.
 - **Execution hooks (TBA)**: Observe step start, completion, failure, retry, and compensation through optional callbacks for logging, metrics, and tracing.
 - **Execution report (TBA)**: Return a structured report tree of every step and compensation, with JSON marshalling for logging and auditing.
-- **Typed errors (TBA)**: Return step and compensation failures as typed errors that carry the failing step name, while keeping `errors.Is` support.
+- **Typed errors**: Return step and compensation failures as typed errors that carry the failing step name, while keeping `errors.Is` support.
 - **Execution modes (TBA)**: Choose whether a failure rolls back executed steps or stops without rollback.
 - **Crash recovery (TBA)**: Journal progress to a local file so a workflow can resume or finish compensating after a process crash. Off by default.
 - **Idempotent resume (TBA)**: Document the rules that make resumed steps and compensations safe to run again.
@@ -224,6 +224,48 @@ Rollback runs on a context that is not cancelled, so compensations still run aft
 
 Compensation is a business operation, not a database rollback. Each compensating action should handle its own failures and should ideally be safe to retry.
 
+### Retry Policies
+
+`Retry` runs a failed task again. Once every attempt fails, the step fails with the last attempt's error.
+
+```go
+saga.Do[Order, Order]("charge-payment", chargePayment).
+    Retry(saga.RetryPolicy{
+        MaxAttempts: 4,
+        Backoff:     saga.ExponentialBackoff,
+        Delay:       100 * time.Millisecond,
+        MaxDelay:    time.Second,
+        Jitter:      true,
+    })
+```
+
+| Field | Effect |
+| --- | --- |
+| `MaxAttempts` | Total attempts, including the first. Zero or one runs the task once. |
+| `Backoff` | `FixedBackoff` waits `Delay` before every retry. `ExponentialBackoff` doubles the wait after each retry. |
+| `Delay` | Wait before the first retry. Zero retries at once. |
+| `MaxDelay` | Cap on each wait. Zero means no cap. |
+| `Jitter` | Picks each wait at random between zero and the computed delay. |
+
+Retries stop when the workflow context is cancelled. A task that succeeds on a retry counts as a successful step and is compensated like any other.
+
+Retry applies to tasks only, and a retried task should be safe to run more than once. `Validate` reports `ErrorGroupPolicy` for a group with a retry policy.
+
+### Per-Step Timeout
+
+`Timeout` limits how long a task may run. When the limit passes, the task's context is cancelled with `context.DeadlineExceeded`, the step fails, and earlier steps are compensated.
+
+```go
+saga.Do[Order, Order]("charge-payment", chargePayment).
+    Timeout(2 * time.Second)
+```
+
+With `Retry`, the limit applies to each attempt, so a slow attempt can time out and the next one can still succeed.
+
+The task must watch `ctx.Done()` or pass `ctx` to the calls it makes. A task that ignores its context runs to the end, and its result is kept. The context stays yield-enabled, so `Yield` and `YieldValue` still work.
+
+Timeout applies to tasks only. `Validate` reports `ErrorGroupPolicy` for a group with a timeout.
+
 ### Flow Visualization
 
 `Visualize` returns an ASCII tree of a workflow without running any step. Sequences, parallel groups, nested groups, and compensation plans are all shown.
@@ -281,6 +323,7 @@ if err := saga.Validate(flow); err != nil {
 - `ErrorNoneKind`: an unsupported node kind
 - `ErrorNoneMode`: an unsupported compensation mode
 - `ErrorCompensationNilFunc`: a compensation list that contains a nil action
+- `ErrorGroupPolicy`: a group with a timeout or a retry policy
 
 ### Function Registry
 
@@ -315,15 +358,29 @@ if errors.Is(err, saga.ErrorSequenceType) {
 }
 ```
 
+Use `errors.As` to find which step failed:
+
+```go
+var stepErr *saga.StepError
+if errors.As(err, &stepErr) {
+    log.Printf("step %s failed: %v", stepErr.Step, stepErr.Err)
+}
+
+var compErr *saga.CompensationError
+if errors.As(err, &compErr) {
+    log.Printf("compensation for %s failed: %v", compErr.Step, compErr.Err)
+}
+```
+
 | Error | When it is returned |
 | --- | --- |
 | `ErrorRootEmpty` | `Run` is called with a nil root node. |
 | `ErrorNodeNoExecuteFunc` | A task was created with a nil execute function. |
-| `ErrorNodeExecutedFunc` | A task's function returned an error. Wraps the original error with the step name. |
+| `*StepError` | A task's function returned an error. `Step` holds the step name and `Err` the original error. |
 | `ErrorSequenceType` | A child of a `Sequence` or `Nested` group failed, or its input type did not match. |
 | `ErrorParallelType` | One or more branches of a `Parallel` group failed. Every branch error is included. |
 | `ErrorNoneKind` | A node has an unsupported kind. |
-| `ErrorCompensation` | A compensating action failed. Wraps the original error with the step name. |
+| `ErrorCompensation` / `*CompensationError` | A compensating action failed. `*CompensationError` matches `ErrorCompensation` and holds the step name and the original error. |
 | `ErrorNoneMode` | A compensation plan has an unsupported mode. |
 | `context.Canceled` / `context.DeadlineExceeded` | The context was cancelled or timed out before a step ran. |
 
@@ -339,14 +396,16 @@ The repository includes runnable examples:
 | --- | --- |
 | `example/basic` | Complete workflow happy path |
 | `example/compensation` | Failure and compensating actions |
-| `example/errors` | Every error returned by `Run`, and how to detect it with `errors.Is` |
+| `example/errors` | Every error returned by `Run`, and how to detect it with `errors.Is` and `errors.As` |
 | `example/nested` | Nested workflow composition |
 | `example/nested-yield` | Nested workflows with yield propagation |
 | `example/parallel` | Concurrent task execution |
+| `example/timeout` | Fail a slow step with `Timeout` and compensate earlier steps |
 | `example/flow` | Print a workflow's structure with `Visualize` |
 | `example/cycle` | Check a workflow for cycles with `DetectCycles` |
 | `example/validate` | Report every structural problem in a workflow with `Validate` |
 | `example/registry` | Register task functions by name and reuse them |
+| `example/retry` | Retry a flaky step with exponential backoff and jitter |
 | `example/parallel-yield` | Yielding typed values from concurrent branches |
 | `example/yield` | Typed value sharing across workflow steps |
 

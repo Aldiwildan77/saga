@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func okTask(name string) *Node[struct{}, struct{}] {
@@ -160,5 +161,33 @@ func TestValidateDoesNotRunTasks(t *testing.T) {
 
 	if ran.Load() != 0 {
 		t.Fatal("validate must not run tasks")
+	}
+}
+
+func TestValidateGroupWithTimeout(t *testing.T) {
+	err := Validate(Sequence(
+		Nested("prepare", okTask("reserve")).Timeout(time.Second),
+	))
+
+	if !errors.Is(err, ErrorGroupPolicy) {
+		t.Fatalf("expected group policy error, got %v", err)
+	}
+
+	if !strings.Contains(err.Error(), "prepare") {
+		t.Fatalf("expected group name in error, got %v", err)
+	}
+}
+
+func TestValidateTaskWithTimeout(t *testing.T) {
+	if err := Validate(okTask("charge").Timeout(time.Second)); err != nil {
+		t.Fatalf("expected valid task, got %v", err)
+	}
+}
+
+func TestValidateGroupWithRetry(t *testing.T) {
+	err := Validate(Parallel(okTask("charge")).Retry(RetryPolicy{MaxAttempts: 3}))
+
+	if !errors.Is(err, ErrorGroupPolicy) {
+		t.Fatalf("expected group policy error, got %v", err)
 	}
 }
