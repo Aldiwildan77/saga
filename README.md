@@ -1,5 +1,6 @@
 # Saga
 
+[![Go Reference](https://pkg.go.dev/badge/github.com/Aldiwildan77/saga.svg)](https://pkg.go.dev/github.com/Aldiwildan77/saga)
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Aldiwildan77/saga/badges/coverage-badge.json)](https://github.com/Aldiwildan77/saga/actions/workflows/ci.yml)
 
 A lightweight, generic Saga workflow library for Go. Build workflows from composable tasks, execute them sequentially or in parallel, and define compensating actions to handle failures.
