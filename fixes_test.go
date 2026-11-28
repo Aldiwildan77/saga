@@ -3,6 +3,7 @@ package saga
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -166,5 +167,21 @@ func TestCompensationCanReadYieldedValues(t *testing.T) {
 
 	if got != "ch_1" {
 		t.Fatalf("got %q, want %q", got, "ch_1")
+	}
+}
+
+func TestNilIntoStructInputIsRejected(t *testing.T) {
+	err := Run[any](context.Background(), passTask("reserve"), nil)
+
+	if err == nil || !strings.Contains(err.Error(), "input type mismatch") {
+		t.Fatalf("expected input type mismatch, got %v", err)
+	}
+}
+
+func TestCompensationErrorMessage(t *testing.T) {
+	err := ErrorCompensationActionFunc("reserve", errors.New("warehouse offline"))
+
+	if want := "compensation error for reserve: warehouse offline"; err.Error() != want {
+		t.Fatalf("got %q, want %q", err.Error(), want)
 	}
 }

@@ -1,5 +1,7 @@
 # Saga
 
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Aldiwildan77/saga/badges/coverage-badge.json)](https://github.com/Aldiwildan77/saga/actions/workflows/ci.yml)
+
 A lightweight, generic Saga workflow library for Go. Build workflows from composable tasks, execute them sequentially or in parallel, and define compensating actions to handle failures.
 
 ## Features
@@ -150,6 +152,8 @@ saga.Parallel(
 
 Use parallel execution only when the operations can safely run independently.
 
+A panic in a branch is raised again in the goroutine that called `Run`, so it can be recovered there, as with a panic in a sequence.
+
 ### Nested Workflows
 
 `Nested` groups tasks into a named sequential workflow, making larger workflows easier to organize.
@@ -222,7 +226,7 @@ saga.Do[Order, Order]("reserve-inventory", reserveInventory).
     ))
 ```
 
-Rollback runs on a context that is not cancelled, so compensations still run after the workflow context has been cancelled.
+Rollback runs on a context that is not cancelled, so compensations still run after the workflow context has been cancelled. The context is still a `Yielder`, so compensations can read values that steps yielded, for example a charge ID to refund.
 
 Compensation is a business operation, not a database rollback. Each compensating action should handle its own failures and should ideally be safe to retry.
 
@@ -296,7 +300,7 @@ sequence
     └── create-shipment
 ```
 
-`Visualize` returns `ErrorRootEmpty` for a nil root, `ErrorNodeNoExecuteFunc` for a task without an execute function, and `ErrorNoneKind` or `ErrorNoneMode` for unsupported node kinds or compensation modes.
+`Visualize` returns `ErrorRootEmpty` for a nil root, `ErrorNilChild` for a nil step inside a group, `ErrorNodeNoExecuteFunc` for a task without an execute function, and `ErrorNoneKind` or `ErrorNoneMode` for unsupported node kinds or compensation modes.
 
 ### Cycle Detection
 
@@ -382,6 +386,7 @@ if errors.As(err, &compErr) {
 | --- | --- |
 | `ErrorRootEmpty` | `Run` is called with a nil root node. |
 | `ErrorNodeNoExecuteFunc` | A task was created with a nil execute function. |
+| `ErrorNilChild` | A group contains a nil step, such as the node from a failed `DoFrom`. |
 | `*StepError` | A task's function returned an error. `Step` holds the step name and `Err` the original error. |
 | `ErrorSequenceType` | A child of a `Sequence` or `Nested` group failed, or its input type did not match. |
 | `ErrorParallelType` | One or more branches of a `Parallel` group failed. Every branch error is included. |
@@ -432,6 +437,14 @@ Run tests with the race detector:
 ```bash
 go test -race ./...
 ```
+
+Run tests with coverage:
+
+```bash
+go test -cover .
+```
+
+CI fails when coverage drops below 95%.
 
 ## Design Principles
 
