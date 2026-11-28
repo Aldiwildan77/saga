@@ -6,6 +6,13 @@ import (
 	"fmt"
 )
 
+// Run runs root with input. Every step receives a Yielder as its context, so
+// steps can share values with Yield and YieldValue.
+//
+// When a step fails, Run compensates every step that succeeded, latest first,
+// and returns the step error joined with any compensation errors. Compensation
+// runs on a context that is not cancelled with ctx and can still read yielded
+// values.
 func Run[I any](
 	ctx context.Context,
 	root nodeRunner,

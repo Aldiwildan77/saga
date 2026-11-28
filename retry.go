@@ -8,6 +8,7 @@ import (
 	"time"
 )
 
+// Backoff sets how the wait between retries grows.
 type Backoff uint8
 
 const (

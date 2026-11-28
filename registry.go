@@ -12,6 +12,7 @@ type Registry struct {
 	funcs map[string]any
 }
 
+// NewRegistry returns an empty registry.
 func NewRegistry() *Registry {
 	return &Registry{funcs: make(map[string]any)}
 }
