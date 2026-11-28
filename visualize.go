@@ -7,7 +7,7 @@ import (
 
 // Visualize returns an ASCII tree of the workflow structure without running it.
 func Visualize(root nodeRunner) (string, error) {
-	if root == nil {
+	if isNil(root) {
 		return "", ErrorRootEmpty
 	}
 
@@ -27,10 +27,14 @@ func writeTree(b *strings.Builder, n nodeRunner, linePrefix, childPrefix string)
 
 	b.WriteString(linePrefix + label + "\n")
 
-	children := n.describe().children
-	for i, child := range children {
+	d := n.describe()
+	for i, child := range d.children {
+		if isNil(child) {
+			return fmt.Errorf("%w: %s", ErrorNilChild, groupName(d))
+		}
+
 		connector, indent := "├── ", "│   "
-		if i == len(children)-1 {
+		if i == len(d.children)-1 {
 			connector, indent = "└── ", "    "
 		}
 

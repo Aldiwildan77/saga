@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 )
 
 func Run[I any](
@@ -12,7 +11,7 @@ func Run[I any](
 	root nodeRunner,
 	input I,
 ) error {
-	if root == nil {
+	if isNil(root) {
 		return ErrorRootEmpty
 	}
 
@@ -26,7 +25,8 @@ func Run[I any](
 		return nil
 	}
 
-	rollbackCtx := context.WithoutCancel(ctx)
+	// Compensations keep the yielded values of the run.
+	rollbackCtx := &yieldScope{Context: context.WithoutCancel(yieldCtx), values: yieldCtx}
 	rollbackErr := rollback(rollbackCtx, record)
 
 	return errors.Join(err, rollbackErr)
@@ -51,7 +51,7 @@ func (n *Node[I, O]) run(
 			return record, ErrorNodeNoExecuteFunc(n.name)
 		}
 
-		typedInput, ok := input.(I)
+		typedInput, ok := cast[I](input)
 		if !ok {
 			return record, fmt.Errorf(
 				"step %q: input type mismatch: got %T",
@@ -73,7 +73,7 @@ func (n *Node[I, O]) run(
 		current := input
 
 		for _, child := range n.children {
-			childRecord, err := child.run(ctx, current)
+			childRecord, err := n.runChild(ctx, child, current)
 			record.Children = append(record.Children, childRecord)
 
 			if err != nil {
@@ -95,18 +95,10 @@ func (n *Node[I, O]) run(
 		results := make([]*Record, len(n.children))
 		errs := make([]error, len(n.children))
 
-		var wg sync.WaitGroup
+		runConcurrently(len(n.children), func(i int) {
+			results[i], errs[i] = n.runChild(ctx, n.children[i], input)
+		})
 
-		for i, child := range n.children {
-			wg.Add(1)
-
-			go func(i int, child nodeRunner) {
-				defer wg.Done()
-				results[i], errs[i] = child.run(ctx, input)
-			}(i, child)
-		}
-
-		wg.Wait()
 		record.Children = results
 
 		var failures []error
@@ -147,4 +139,12 @@ func (n *Node[I, O]) attempt(ctx context.Context, input I) (O, error) {
 	defer cancel()
 
 	return n.execute(ctx, input)
+}
+
+func (n *Node[I, O]) runChild(ctx context.Context, child nodeRunner, input any) (*Record, error) {
+	if isNil(child) {
+		return nil, fmt.Errorf("%w: %s", ErrorNilChild, groupName(n.describe()))
+	}
+
+	return child.run(ctx, input)
 }

@@ -5,7 +5,7 @@ import "fmt"
 // DetectCycles reports ErrorCycle when a node appears inside its own subtree.
 // A node used in two places that do not contain each other is not a cycle.
 func DetectCycles(root nodeRunner) error {
-	if root == nil {
+	if isNil(root) {
 		return ErrorRootEmpty
 	}
 
@@ -23,7 +23,7 @@ func detectCycles(n nodeRunner, path map[nodeRunner]bool) error {
 	defer delete(path, n)
 
 	for _, child := range n.describe().children {
-		if child == nil {
+		if isNil(child) {
 			continue
 		}
 

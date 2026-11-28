@@ -102,7 +102,7 @@ func YieldValue[O any](ctx Yielder) (O, error) {
 		return zero, fmt.Errorf("yield value of type %v not found", key)
 	}
 
-	result, ok := value.(O)
+	result, ok := cast[O](value)
 	if !ok {
 		return zero, fmt.Errorf("yield value type mismatch for %v", key)
 	}
