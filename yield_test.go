@@ -199,7 +199,7 @@ func TestRunNilContextFallsBackToBackground(t *testing.T) {
 		return struct{}{}, nil
 	})
 
-	//nolint:staticcheck // deliberately passing nil to verify the fallback
+	//lint:ignore SA1012 deliberately passing nil to verify the fallback
 	if err := Run(nil, flow, struct{}{}); err != nil {
 		t.Fatal(err)
 	}

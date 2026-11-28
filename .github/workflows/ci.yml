@@ -1,0 +1,70 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        go: ["1.25.x", "stable"]
+    env:
+      COVERAGE_MIN: "95"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - name: Test
+        # Coverage counts only the library package, not the example programs.
+        run: go test -race -count=1 -covermode=atomic -coverpkg=. -coverprofile=coverage.out ./...
+      - name: Check coverage
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ { sub("%", "", $3); print $3 }')
+          echo "Coverage (Go ${{ matrix.go }}): ${total}% (minimum ${COVERAGE_MIN}%)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          color=$(awk -v t="$total" 'BEGIN { print (t >= 90 ? "brightgreen" : t >= 75 ? "yellow" : "red") }')
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$total" "$color" > coverage-badge.json
+
+          awk -v total="$total" -v min="$COVERAGE_MIN" 'BEGIN { exit !(total >= min) }'
+      - name: Upload coverage
+        if: matrix.go == 'stable'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            coverage.out
+            coverage-badge.json
+
+  # Publishes the badge data to the badges branch, which the README badge reads
+  # through shields.io. The branch holds one commit that is replaced each time.
+  coverage-badge:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage
+      - name: Push badge to the badges branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir badge && mv coverage-badge.json badge/ && cd badge
+          git init -q -b badges
+          git add coverage-badge.json
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "chore: update coverage badge"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges

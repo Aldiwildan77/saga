@@ -1,5 +1,7 @@
 # Saga
 
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Aldiwildan77/saga/badges/coverage-badge.json)](https://github.com/Aldiwildan77/saga/actions/workflows/ci.yml)
+
 A lightweight, generic Saga workflow library for Go. Build workflows from composable tasks, execute them sequentially or in parallel, and define compensating actions to handle failures.
 
 ## Features
@@ -17,7 +19,7 @@ A lightweight, generic Saga workflow library for Go. Build workflows from compos
 - **Cycle detection**: Detect a node that contains itself, so invalid workflow structures are caught before execution.
 - **Workflow validation**: Check workflow structure before execution and report every problem at once.
 - **Function registry**: Register reusable task functions by name and build tasks from them.
-- **Retry policies**: Retry a failed task with fixed, exponential, or no-delay backoff, with optional jitter and a delay cap.
+- **Retry policies**: Retry a failed task with fixed, exponential, or no-delay backoff, with optional jitter, a delay cap, and a filter for errors that should not be retried.
 - **Per-step timeout**: Limit how long a task may run. A timeout fails the step and triggers compensation.
 - **Parallel fail-fast (TBA)**: When a parallel branch fails, cancel the remaining branches and compensate the ones that succeeded.
 - **Execution hooks (TBA)**: Observe step start, completion, failure, retry, and compensation through optional callbacks for logging, metrics, and tracing.
@@ -34,6 +36,8 @@ A lightweight, generic Saga workflow library for Go. Build workflows from compos
 ```bash
 go get github.com/Aldiwildan77/saga
 ```
+
+Saga requires Go 1.25 or later.
 
 ## Quick Start
 
@@ -148,6 +152,8 @@ saga.Parallel(
 
 Use parallel execution only when the operations can safely run independently.
 
+A panic in a branch is raised again in the goroutine that called `Run`, so it can be recovered there, as with a panic in a sequence.
+
 ### Nested Workflows
 
 `Nested` groups tasks into a named sequential workflow, making larger workflows easier to organize.
@@ -220,7 +226,7 @@ saga.Do[Order, Order]("reserve-inventory", reserveInventory).
     ))
 ```
 
-Rollback runs on a context that is not cancelled, so compensations still run after the workflow context has been cancelled.
+Rollback runs on a context that is not cancelled, so compensations still run after the workflow context has been cancelled. The context is still a `Yielder`, so compensations can read values that steps yielded, for example a charge ID to refund.
 
 Compensation is a business operation, not a database rollback. Each compensating action should handle its own failures and should ideally be safe to retry.
 
@@ -236,6 +242,9 @@ saga.Do[Order, Order]("charge-payment", chargePayment).
         Delay:       100 * time.Millisecond,
         MaxDelay:    time.Second,
         Jitter:      true,
+        RetryIf: func(err error) bool {
+            return !errors.Is(err, ErrCardDeclined)
+        },
     })
 ```
 
@@ -246,6 +255,7 @@ saga.Do[Order, Order]("charge-payment", chargePayment).
 | `Delay` | Wait before the first retry. Zero retries at once. |
 | `MaxDelay` | Cap on each wait. Zero means no cap. |
 | `Jitter` | Picks each wait at random between zero and the computed delay. |
+| `RetryIf` | Reports whether an attempt's error is worth retrying. It receives the task's own error. When it returns false, the step fails at once with that error. Nil retries every error. |
 
 Retries stop when the workflow context is cancelled. A task that succeeds on a retry counts as a successful step and is compensated like any other.
 
@@ -290,7 +300,7 @@ sequence
     └── create-shipment
 ```
 
-`Visualize` returns `ErrorRootEmpty` for a nil root, `ErrorNodeNoExecuteFunc` for a task without an execute function, and `ErrorNoneKind` or `ErrorNoneMode` for unsupported node kinds or compensation modes.
+`Visualize` returns `ErrorRootEmpty` for a nil root, `ErrorNilChild` for a nil step inside a group, `ErrorNodeNoExecuteFunc` for a task without an execute function, and `ErrorNoneKind` or `ErrorNoneMode` for unsupported node kinds or compensation modes.
 
 ### Cycle Detection
 
@@ -376,6 +386,7 @@ if errors.As(err, &compErr) {
 | --- | --- |
 | `ErrorRootEmpty` | `Run` is called with a nil root node. |
 | `ErrorNodeNoExecuteFunc` | A task was created with a nil execute function. |
+| `ErrorNilChild` | A group contains a nil step, such as the node from a failed `DoFrom`. |
 | `*StepError` | A task's function returned an error. `Step` holds the step name and `Err` the original error. |
 | `ErrorSequenceType` | A child of a `Sequence` or `Nested` group failed, or its input type did not match. |
 | `ErrorParallelType` | One or more branches of a `Parallel` group failed. Every branch error is included. |
@@ -405,7 +416,7 @@ The repository includes runnable examples:
 | `example/cycle` | Check a workflow for cycles with `DetectCycles` |
 | `example/validate` | Report every structural problem in a workflow with `Validate` |
 | `example/registry` | Register task functions by name and reuse them |
-| `example/retry` | Retry a flaky step with exponential backoff and jitter |
+| `example/retry` | Retry a flaky step with exponential backoff and jitter, and skip errors that should not be retried |
 | `example/parallel-yield` | Yielding typed values from concurrent branches |
 | `example/yield` | Typed value sharing across workflow steps |
 
@@ -426,6 +437,14 @@ Run tests with the race detector:
 ```bash
 go test -race ./...
 ```
+
+Run tests with coverage:
+
+```bash
+go test -cover .
+```
+
+CI fails when coverage drops below 95%.
 
 ## Design Principles
 

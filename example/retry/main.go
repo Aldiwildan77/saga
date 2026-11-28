@@ -14,6 +14,11 @@ type Order struct {
 	ID string
 }
 
+var (
+	errGatewayBusy  = errors.New("gateway busy")
+	errCardDeclined = errors.New("card declined")
+)
+
 func main() {
 	order := Order{ID: "order-620"}
 	attempts := 0
@@ -26,7 +31,7 @@ func main() {
 			fmt.Println("charge payment: attempt", attempts)
 
 			if attempts < 3 {
-				return order, errors.New("gateway busy")
+				return order, errGatewayBusy
 			}
 
 			return order, nil
@@ -36,6 +41,10 @@ func main() {
 			Delay:       50 * time.Millisecond,
 			MaxDelay:    time.Second,
 			Jitter:      true,
+			// A declined card fails the same way every time, so do not retry it.
+			RetryIf: func(err error) bool {
+				return !errors.Is(err, errCardDeclined)
+			},
 		}),
 
 		saga.Do[Order, Order]("create-shipment", func(

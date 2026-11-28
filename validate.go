@@ -8,7 +8,7 @@ import (
 // Validate checks a workflow's structure without running it. It reports every
 // problem it finds, joined into one error, so all issues can be fixed at once.
 func Validate(root nodeRunner) error {
-	if root == nil {
+	if isNil(root) {
 		return ErrorRootEmpty
 	}
 
@@ -35,7 +35,7 @@ func validateNode(n nodeRunner) error {
 		}
 
 		for _, child := range d.children {
-			if child == nil {
+			if isNil(child) {
 				errs = append(errs, fmt.Errorf("%w: %s", ErrorNilChild, groupName(d)))
 				continue
 			}

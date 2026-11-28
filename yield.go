@@ -7,12 +7,15 @@ import (
 	"sync"
 )
 
+// Yielder is a context that stores values shared between the steps of a run.
+// Run gives every step one; get it with ctx.(saga.Yielder).
 type Yielder interface {
 	context.Context
 	Set(key, value any)
 	Get(key any) (any, bool)
 }
 
+// YieldContext is the Yielder that Run creates.
 type YieldContext struct {
 	context.Context
 	parent Yielder
@@ -35,6 +38,8 @@ func (s *yieldScope) Get(key any) (any, bool) {
 	return s.values.Get(key)
 }
 
+// NewYieldContext returns a Yielder that wraps ctx. When ctx is a Yielder,
+// lookups fall back to it, but new values stay in the returned one.
 func NewYieldContext(ctx context.Context) Yielder {
 	if ctx == nil {
 		ctx = context.Background()
@@ -65,6 +70,7 @@ func (c *YieldContext) Set(key, value any) {
 	c.values[key] = value
 }
 
+// Get returns the value stored under key, falling back to the parent Yielder.
 func (c *YieldContext) Get(key any) (any, bool) {
 	c.mu.RLock()
 	value, ok := c.values[key]
@@ -81,6 +87,8 @@ func (c *YieldContext) Get(key any) (any, bool) {
 	return nil, false
 }
 
+// Yield stores value in ctx, keyed by its type. Yielding the same type again
+// replaces the value. A nil ctx is ignored.
 func Yield[I any](ctx Yielder, value I) {
 	if ctx == nil {
 		return
@@ -89,6 +97,7 @@ func Yield[I any](ctx Yielder, value I) {
 	ctx.Set(reflect.TypeFor[I](), value)
 }
 
+// YieldValue returns the value of type O that Yield stored in ctx.
 func YieldValue[O any](ctx Yielder) (O, error) {
 	var zero O
 	key := reflect.TypeFor[O]()
@@ -102,7 +111,7 @@ func YieldValue[O any](ctx Yielder) (O, error) {
 		return zero, fmt.Errorf("yield value of type %v not found", key)
 	}
 
-	result, ok := value.(O)
+	result, ok := cast[O](value)
 	if !ok {
 		return zero, fmt.Errorf("yield value type mismatch for %v", key)
 	}

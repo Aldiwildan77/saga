@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sync"
 )
 
 func (n *Node[I, O]) compensateNode(
@@ -16,7 +15,7 @@ func (n *Node[I, O]) compensateNode(
 		return nil
 	}
 
-	typedInput, ok := input.(I)
+	typedInput, ok := cast[I](input)
 	if !ok {
 		return fmt.Errorf(
 			"compensation for %q: input type mismatch",
@@ -43,20 +42,13 @@ func rollback(ctx context.Context, record *Record) error {
 			}
 		}
 	case ParallelGroup:
-		var wg sync.WaitGroup
-		var mu sync.Mutex
+		branchErrs := make([]error, len(record.Children))
 
-		for _, child := range record.Children {
-			wg.Go(func() {
-				if err := rollback(ctx, child); err != nil {
-					mu.Lock()
-					errs = append(errs, err)
-					mu.Unlock()
-				}
-			})
-		}
+		runConcurrently(len(record.Children), func(i int) {
+			branchErrs[i] = rollback(ctx, record.Children[i])
+		})
 
-		wg.Wait()
+		errs = append(errs, branchErrs...)
 	}
 
 	if record.Succeeded {
@@ -96,21 +88,12 @@ func runCompensations[I, O any](
 
 		return errors.Join(errs...)
 	case ParallelMode:
-		var wg sync.WaitGroup
-		var mu sync.Mutex
-		var errs []error
+		errs := make([]error, len(actions))
 
-		for i := range actions {
-			wg.Go(func() {
-				if err := run(i); err != nil {
-					mu.Lock()
-					errs = append(errs, err)
-					mu.Unlock()
-				}
-			})
-		}
+		runConcurrently(len(actions), func(i int) {
+			errs[i] = run(i)
+		})
 
-		wg.Wait()
 		return errors.Join(errs...)
 	default:
 		return ErrorNoneMode
