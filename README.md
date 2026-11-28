@@ -18,7 +18,7 @@ A lightweight, generic Saga workflow library for Go. Build workflows from compos
 - **Workflow validation**: Check workflow structure before execution and report every problem at once.
 - **Function registry**: Register reusable task functions by name and build tasks from them.
 - **Retry policies (TBA)**: Retry a failed task with fixed, exponential, or no-delay backoff, with optional jitter and a delay cap.
-- **Per-step timeout (TBA)**: Limit how long a task may run. A timeout fails the step and triggers compensation.
+- **Per-step timeout**: Limit how long a task may run. A timeout fails the step and triggers compensation.
 - **Parallel fail-fast (TBA)**: When a parallel branch fails, cancel the remaining branches and compensate the ones that succeeded.
 - **Execution hooks (TBA)**: Observe step start, completion, failure, retry, and compensation through optional callbacks for logging, metrics, and tracing.
 - **Execution report (TBA)**: Return a structured report tree of every step and compensation, with JSON marshalling for logging and auditing.
@@ -224,6 +224,19 @@ Rollback runs on a context that is not cancelled, so compensations still run aft
 
 Compensation is a business operation, not a database rollback. Each compensating action should handle its own failures and should ideally be safe to retry.
 
+### Per-Step Timeout
+
+`Timeout` limits how long a task may run. When the limit passes, the task's context is cancelled with `context.DeadlineExceeded`, the step fails, and earlier steps are compensated.
+
+```go
+saga.Do[Order, Order]("charge-payment", chargePayment).
+    Timeout(2 * time.Second)
+```
+
+The task must watch `ctx.Done()` or pass `ctx` to the calls it makes. A task that ignores its context runs to the end, and its result is kept. The context stays yield-enabled, so `Yield` and `YieldValue` still work.
+
+Timeout applies to tasks only. `Validate` reports `ErrorGroupPolicy` for a group with a timeout.
+
 ### Flow Visualization
 
 `Visualize` returns an ASCII tree of a workflow without running any step. Sequences, parallel groups, nested groups, and compensation plans are all shown.
@@ -281,6 +294,7 @@ if err := saga.Validate(flow); err != nil {
 - `ErrorNoneKind`: an unsupported node kind
 - `ErrorNoneMode`: an unsupported compensation mode
 - `ErrorCompensationNilFunc`: a compensation list that contains a nil action
+- `ErrorGroupPolicy`: a group with a timeout
 
 ### Function Registry
 
@@ -357,6 +371,7 @@ The repository includes runnable examples:
 | `example/nested` | Nested workflow composition |
 | `example/nested-yield` | Nested workflows with yield propagation |
 | `example/parallel` | Concurrent task execution |
+| `example/timeout` | Fail a slow step with `Timeout` and compensate earlier steps |
 | `example/flow` | Print a workflow's structure with `Visualize` |
 | `example/cycle` | Check a workflow for cycles with `DetectCycles` |
 | `example/validate` | Report every structural problem in a workflow with `Validate` |

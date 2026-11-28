@@ -30,6 +30,10 @@ func validateNode(n nodeRunner) error {
 			errs = append(errs, fmt.Errorf("%w: %s", ErrorGroupEmpty, groupName(d)))
 		}
 
+		if d.timeout > 0 {
+			errs = append(errs, fmt.Errorf("%w: %s", ErrorGroupPolicy, groupName(d)))
+		}
+
 		for _, child := range d.children {
 			if child == nil {
 				errs = append(errs, fmt.Errorf("%w: %s", ErrorNilChild, groupName(d)))

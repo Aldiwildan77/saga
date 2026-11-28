@@ -60,7 +60,7 @@ func (n *Node[I, O]) run(
 			)
 		}
 
-		output, err := n.execute(ctx, typedInput)
+		output, err := n.attempt(ctx, typedInput)
 		if err != nil {
 			return record, ErrorNodeExecutedFunc(n.name, err)
 		}
@@ -140,4 +140,11 @@ func (n *Node[I, O]) run(
 	default:
 		return record, ErrorNoneKind
 	}
+}
+
+func (n *Node[I, O]) attempt(ctx context.Context, input I) (O, error) {
+	ctx, cancel := withTimeout(ctx, n.timeout)
+	defer cancel()
+
+	return n.execute(ctx, input)
 }

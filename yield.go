@@ -20,6 +20,21 @@ type YieldContext struct {
 	values map[any]any
 }
 
+// yieldScope lets a derived context, such as one with a deadline, keep using
+// the values of the Yielder it was derived from.
+type yieldScope struct {
+	context.Context
+	values Yielder
+}
+
+func (s *yieldScope) Set(key, value any) {
+	s.values.Set(key, value)
+}
+
+func (s *yieldScope) Get(key any) (any, bool) {
+	return s.values.Get(key)
+}
+
 func NewYieldContext(ctx context.Context) Yielder {
 	if ctx == nil {
 		ctx = context.Background()

@@ -2,6 +2,7 @@ package saga
 
 import (
 	"context"
+	"time"
 )
 
 type Action[I, O any] func(ctx context.Context, input I) (O, error)
@@ -37,6 +38,7 @@ type nodeDescription struct {
 	mode          Mode
 	compensations int
 	nilActions    int
+	timeout       time.Duration
 }
 
 func (n *Node[I, O]) describe() nodeDescription {
@@ -55,6 +57,7 @@ func (n *Node[I, O]) describe() nodeDescription {
 		mode:          n.compensate.mode,
 		compensations: len(n.compensate.actions),
 		nilActions:    nilActions,
+		timeout:       n.timeout,
 	}
 }
 
@@ -77,17 +80,23 @@ type Node[I, O any] struct {
 	execute    Action[I, O]
 	compensate CompensationPlan[I]
 	children   []nodeRunner
+	timeout    time.Duration
+}
+
+func (n *Node[I, O]) clone() *Node[I, O] {
+	clone := *n
+	clone.children = append([]nodeRunner(nil), n.children...)
+	return &clone
 }
 
 func (n *Node[I, O]) Compensate(plan CompensationPlan[I]) *Node[I, O] {
-	clone := *n
-	clone.children = append([]nodeRunner(nil), n.children...)
+	clone := n.clone()
 	clone.compensate = CompensationPlan[I]{
 		mode:    plan.mode,
 		actions: append([]Action[I, any](nil), plan.actions...),
 	}
 
-	return &clone
+	return clone
 }
 
 func group(kind Kind, nodes ...nodeRunner) *Node[any, any] {
