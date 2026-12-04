@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1752" height="897" viewBox="0 0 1752 897">
+<rect width="1752" height="897" fill="#fff"/>
+<g fill="#0754b5" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+<text x="876" y="112" font-size="92" font-weight="700">Saga</text>
+<text x="876" y="180" font-size="40">Reliable multi-step workflows with automatic rollback</text>
+</g>
+<g fill="none" stroke="#0754b5" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<!-- success cart -->
+<path d="M430 275h15l15 48h44l14-35h-68M466 334a5 5 0 1 0 0 .1M500 334a5 5 0 1 0 0 .1"/>
+<path d="M605 322h56m-15-15 15 15-15 15"/>
+<!-- card -->
+<rect x="790" y="278" width="64" height="42" rx="5"/><path d="M791 291h62m-48 17h9"/>
+<path d="M978 322h56m-15-15 15 15-15 15"/>
+<!-- inventory cube -->
+<path d="M1135 286l29-16 29 16-29 17zM1135 286v34l29 17 29-17v-34M1164 303v34"/>
+<path d="M1345 322h56m-15-15 15 15-15 15"/>
+<!-- completed -->
+<circle cx="1555" cy="302" r="28" fill="#0754b5" stroke="none"/><path d="M1542 302l9 10 19-22" stroke="#fff" stroke-width="6"/>
+<!-- failure row -->
+<path d="M430 478h15l15 48h44l14-35h-68M466 537a5 5 0 1 0 0 .1M500 537a5 5 0 1 0 0 .1"/>
+<path d="M605 504h56m-15-15 15 15-15 15"/>
+<rect x="790" y="460" width="64" height="42" rx="5"/><path d="M791 473h62m-48 17h9"/>
+<path d="M978 504h56m-15-15 15 15-15 15"/>
+<path d="M1135 468l29-16 29 16-29 17zM1135 468v34l29 17 29-17v-34M1164 485v34"/>
+<circle cx="1242" cy="458" r="20" fill="#0754b5" stroke="none"/><path d="M1235 451l14 14m0-14-14 14" stroke="#fff" stroke-width="4"/>
+<!-- rollback arrows -->
+<path d="M1164 536v70q0 14-14 14H950" stroke-dasharray="12 12"/>
+<path d="M966 608l-16 12 16 12"/>
+<path d="M790 620H620" stroke-dasharray="12 12"/><path d="M636 608l-16 12 16 12"/>
+<path d="M835 582v-33m-12 13 12-13 12 13M465 582v-33m-12 13 12-13 12 13"/>
+<!-- legend -->
+<path d="M85 792h58m-15-15 15 15-15 15"/>
+<path d="M85 838h58" stroke-dasharray="10 10"/><path d="M100 826l-15 12 15 12"/>
+</g>
+<g fill="#0754b5" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+<text x="175" y="332" font-size="38" font-weight="700">Success</text>
+<text x="462" y="360" font-size="29">Create</text><text x="462" y="393" font-size="29">Order</text>
+<text x="822" y="360" font-size="29">Charge</text><text x="822" y="393" font-size="29">Payment</text>
+<text x="1164" y="360" font-size="29">Reserve</text><text x="1164" y="393" font-size="29">Inventory</text>
+<text x="1555" y="366" font-size="31" font-weight="700">Completed</text>
+<text x="175" y="520" font-size="38" font-weight="700">Failure</text><text x="175" y="557" font-size="28">(with rollback)</text>
+<text x="462" y="560" font-size="29">Create</text><text x="462" y="593" font-size="29">Order</text>
+<text x="822" y="542" font-size="29">Charge</text><text x="822" y="575" font-size="29">Payment</text>
+<text x="1164" y="548" font-size="29">Reserve</text><text x="1164" y="581" font-size="29">Inventory</text>
+<text x="1055" y="644" font-size="28">Undo Payment</text><text x="540" y="644" font-size="28">Cancel Order</text>
+<text x="265" y="800" font-size="27" text-anchor="start">Forward step (execute)</text>
+<text x="265" y="846" font-size="27" text-anchor="start">Rollback step (compensate)</text>
+<text x="1535" y="822" font-size="28">github.com/Aldiwildan77/saga</text>
+</g>
+</svg>
