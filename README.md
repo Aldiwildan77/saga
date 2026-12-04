@@ -5,6 +5,12 @@
 
 A lightweight, generic Saga workflow library for Go. Build workflows from composable tasks, execute them sequentially or in parallel, and define compensating actions to handle failures.
 
+
+
+<p align="center">
+  <img src="docs/saga-workflow-overview.svg" alt="Saga workflow overview showing successful execution and rollback on failure" width="100%" />
+</p>
+
 ## Features
 
 - **Generic workflows**: Pass typed input through every task.
