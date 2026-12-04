@@ -8,7 +8,7 @@ A lightweight, generic Saga workflow library for Go. Build workflows from compos
 
 
 <p align="center">
-  <img src="docs/saga-workflow-overview.svg" alt="Saga workflow overview showing successful execution and rollback on failure" width="100%" />
+  <img src="docs/saga-workflow-overview.jpg" alt="Saga workflow overview showing successful execution and rollback on failure" width="100%" />
 </p>
 
 ## Features
